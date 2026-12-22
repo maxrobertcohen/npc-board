@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NPC mod, live</title>
+<style>
+:root{--bg:#0a2540;--ink:#fff;--soft:#b9cfe4;--sky:#8fd3ff;--pink:#ff7d9f;--ok:#7be0a8;--card:#11335a;--line:#1d4a7a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,"Segoe UI",sans-serif}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:15px;color:var(--sky);margin:28px 0 10px;font-weight:600}
+p{margin:0}.soft{color:var(--soft)}.small{font-size:14px}
+.head{font-size:18px;margin-top:10px}
+.card{background:var(--card);border-radius:10px;padding:14px 16px;margin-bottom:10px}
+.row{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.bar{height:10px;border-radius:5px;background:var(--line);margin:8px 0 6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--sky);border-radius:5px}
+.dead i{background:var(--pink)}.bad{color:var(--pink)}.good{color:var(--ok)}
+ul{list-style:none;margin:0;padding:0}li{padding:7px 0;border-top:1px solid var(--line)}li:first-child{border-top:0}
+time{color:var(--soft);margin-right:10px;font-variant-numeric:tabular-nums}
+a{color:var(--sky)}
+</style></head><body><main>
+<h1>NPC mod, live</h1><p class="soft small" id="age">Loading</p><p class="head" id="headline"></p>
+<h2 id="triph">Road trip to West Point</h2><div id="trip"></div>
+<h2>Who is working on what</h2><div id="team"></div>
+<h2>Next</h2><div class="card"><ul id="next"></ul></div>
+<h2>Added to the mod today</h2><div class="card"><ul id="landed"></ul></div>
+<h2>Lines</h2><div class="card" id="lines"></div>
+<h2>Laptop</h2><div class="card" id="lap"></div>
+<p class="small" style="margin-top:24px"><a href="index.html">All cards</a></p>
+</main><script>
+const U='https://api.github.com/repos/maxrobertcohen/npc-board/contents/status.json?ref=live';
+const $=i=>document.getElementById(i),e=(t,c,x)=>{const n=document.createElement(t);if(c)n.className=c;if(x!=null)n.textContent=x;return n};
+let last=null;
+const ago=s=>{const m=Math.round((Date.now()/1000-s)/60);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+' h '+m%60+' min ago'};
+const nf=n=>Number(n).toLocaleString('en-US');
+function age(){if(!last)return;const m=(Date.now()/1000-last.at)/60;$('age').textContent='Updated '+ago(last.at)+(m>10?'. The laptop has stopped reporting.':'');$('age').className='small '+(m>10?'bad':'soft')}
+function li(b,t,x){const l=e('li');if(t)l.append(e('time','',t));l.append(x);b.append(l)}
+function draw(d){last=d;age();$('headline').textContent=d.headline||'';
+ const t=d.trip||{},T=$('trip');T.replaceChildren();$('triph').textContent=t.on?'Road trip to West Point, live':'Last road trip to West Point';
+ (t.people||[]).forEach(p=>{const c=e('div','card'),r=e('div','row');r.append(e('strong','',p.name),e('span',p.died?'bad':'good',p.died?'Died '+p.died:'Alive'));const b=e('div','bar'+(p.died?' dead':'')),i=e('i');i.style.width=p.pct+'%';b.append(i);
+  c.append(r,b,e('p','small soft',p.pct+'% there, '+nf(p.left)+' tiles to go'+(p.dead!=null&&!p.died?'. '+(p.dead?p.dead+(p.dead==1?' zombie':' zombies')+' in sight, nearest '+Math.round(p.near)+' tiles':'No zombies in sight'):'')));T.append(c)});
+ if(!(t.people||[]).length)T.append(e('div','card soft','No trip yet.'));
+ else{const c=e('div','card');c.append(e('p','','Went around zombies '+t.rounds+(t.rounds==1?' time':' times')+(t.closest!=null?', closest pass '+t.closest+' tiles':'')+(t.start?'. Set out '+t.start+'.':'.')));const u=e('ul','small');u.style.marginTop='8px';(t.events||[]).forEach(v=>li(u,v[0],v[1]));c.append(u);T.append(c)}
+ const M=$('team');M.replaceChildren();(d.team||[]).forEach(b=>{const c=e('div','card'),r=e('div','row');r.append(e('strong','',b.name),e('span','small soft',b.side));c.append(r,e('p','',b.doing));const quiet=b.active&&Date.now()/1000-b.active>1200;
+  c.append(e('p','small soft',b.hold?'On hold':b.active?(quiet?'Waiting on tests, last active ':'Active ')+ago(b.active):'Working on its own computer'));M.append(c)});
+ for(const k of['next','landed']){const u=$(k);u.replaceChildren();(d[k]||[]).forEach(x=>k=='next'?li(u,'',x):li(u,x[0],x[1]))}
+ const l=d.lines||{},L=$('lines');L.replaceChildren(e('p','',nf(l.total)+' in the mod, goal '+nf(l.goal)));const b=e('div','bar'),i=e('i');i.style.width=100*l.total/l.goal+'%';b.append(i);L.append(b,e('p','small soft',nf(l.usable_next)+' can be said in the next version'));
+ const q=d.tests||{};$('lap').replaceChildren(e('p','','CPU '+(q.cpu??'?')+'% busy, '+d.disk+' GB free'),e('p','small soft',(q.running||q.check?'Testing now':'No test running')+', '+q.waiting+' waiting'));
+}
+async function go(){try{const r=await fetch(U,{headers:{Accept:'application/vnd.github.raw+json'},cache:'no-store'});if(!r.ok)throw 0;draw(await r.json())}catch(x){if(!last)$('age').textContent='Could not load. Trying again soon.'}}
+go();setInterval(()=>{if(!document.hidden)go()},75000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!last||Date.now()/1000-last.at>75))go()});setInterval(age,15000);
+</script></body></html>
